@@ -923,25 +923,26 @@ export function rowFromDb(r) {
 }
 
 // Vorauswahl: lohnt sich eine Detailseite (kostet Geld)?  "drop" = nicht zur Karte, "ok" = reicht, "detail" = Detailseite holen
-export function triage(card, sale) {
-  if (!sale.soldAt || sale.currency !== "EUR") return "drop";
-  if (!relevant(card, sale)) return "drop";
-  if (sale.multi) return "drop";
+// why (optional): bekommt den Grund eines "drop" (für die Fehlersuche bei Einzelabfragen)
+export function triage(card, sale, why = {}) {
+  if (!sale.soldAt || sale.currency !== "EUR") { why.reason = !sale.soldAt ? "kein Datum" : "Währung " + sale.currency; return "drop"; }
+  if (!relevant(card, sale)) { why.reason = "passt nicht (Name/Nummer)"; return "drop"; }
+  if (sale.multi) { why.reason = "mehrere Karten"; return "drop"; }
   if (card.graded) {
-    if (!saleGradeFor(card, sale).graded) return "drop";
-  } else if (sale.graded && sale.gradedReason !== "search-condition") return "drop";
-  if (sale.variant === "4th_print" || (sale.variant === "shadowless" && !card.firstEdition)) return "drop";
-  if (sale.reprint && !norm(card.setName || "").includes(sale.reprint)) return "drop";
-  if (sale.conflicts.length) return "drop";
+    if (!saleGradeFor(card, sale).graded) { why.reason = "nicht bewertet"; return "drop"; }
+  } else if (sale.graded && sale.gradedReason !== "search-condition") { why.reason = "bewertet (" + (sale.gradedReason || "") + ")"; return "drop"; }
+  if (sale.variant === "4th_print" || (sale.variant === "shadowless" && !card.firstEdition)) { why.reason = "Variante " + sale.variant; return "drop"; }
+  if (sale.reprint && !norm(card.setName || "").includes(sale.reprint)) { why.reason = "Neuauflage " + sale.reprint; return "drop"; }
+  if (sale.conflicts.length) { why.reason = "Widerspruch " + sale.conflicts.join("/"); return "drop"; }
   const c = check(card, sale);
-  if (c.language === "mismatch" || c.edition === "mismatch" || c.finish === "mismatch") return "drop";
+  if (c.language === "mismatch" || c.edition === "mismatch" || c.finish === "mismatch") { why.reason = c.language === "mismatch" ? "Sprache" : c.edition === "mismatch" ? "Edition" : "Ausführung"; return "drop"; }
   if (card.graded) {
     // anderer Grade: für die Tabelle "Preise nach Grade" speichern, Detailseite unnötig
     if (c.condition === "mismatch" || sale.hasDetail) return "ok";
     return c.condition === "unknown" || c.language === "unknown" || c.finish === "unknown" || c.finish === "unproven" ||
       (card.firstEdition && c.edition !== "match") ? "detail" : "ok";
   }
-  if (c.condition === "mismatch" && sale.stageSource === "title") return "drop";
+  if (c.condition === "mismatch" && sale.stageSource === "title") { why.reason = "Zustand laut Titel"; return "drop"; }
   if (sale.hasDetail) return "ok";
   if (sale.priceUncertain) return "detail"; // Preisvorschlag: nur die Detailseite nennt den gezahlten Betrag
   const open = c.language !== "match" || c.condition !== "match" || c.finish === "unknown" || c.finish === "unproven" ||

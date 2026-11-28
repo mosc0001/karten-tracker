@@ -411,6 +411,13 @@ async function main() {
           searchRowsByCard.get(s0.card.id).push(...got.map((r) => ({ ...r, _src: s0.src })));
         }
       }
+      if (onlyIds.size) {
+        // Einzelabfrage: Zuordnung der Zeilen zu den Suchen offenlegen
+        for (const [k, x] of byQ) log(`  Suche "${x.q}": ${(rowsByQ.get(k) || []).length} Zeilen`);
+        const lost = [...rowsByQ.keys()].filter((k) => !byQ.has(k));
+        if (lost.length) log(`  ${lost.reduce((a, k) => a + rowsByQ.get(k).length, 0)} Zeilen keiner Suche zugeordnet, z. B. "${lost.slice(0, 3).join('" / "')}"`);
+        if (!rowsByQ.size && items.length) log(`  ${items.length} Zeilen ohne Suchbegriff, z. B. ${JSON.stringify(items[0]).slice(0, 300)}`);
+      }
       const maxGot = Math.max(0, ...[...rowsByQ.values()].map((v) => v.length));
       if (!OWN && rows > 100 && maxGot <= 100 && maxGot > 0) log(`Hinweis: ${rows} Treffer angefordert, Apify lieferte höchstens ${maxGot} je Suche.`);
       stats.ok++;
@@ -439,6 +446,7 @@ async function main() {
   // Lücken-Wächter: Hat eine Aktualisierung die angeforderten Treffer ausgeschöpft, ohne einen schon
   // gespeicherten Verkauf zu erreichen, fehlt dazwischen etwas. Die Karte wird beim nächsten Lauf voll geladen.
   const gapCards = new Set();
+  const dropWhy = {}; // Einzelabfrage: Ergebnis je Verkauf
   for (const c of processed) {
     const ec = cardFromRow(c);
     const have = existing.get(c.id) || new Map();
@@ -462,7 +470,10 @@ async function main() {
       }
       if (seen.has(key)) continue;
       seen.add(key);
-      work.push({ card: c, ec, row, sale, need: triage(ec, sale) });
+      const why = {};
+      const need = triage(ec, sale, why);
+      if (onlyIds.size) { const k2 = need === "drop" ? why.reason || "drop" : need; (dropWhy[k2] ||= []).push(sale.title); }
+      work.push({ card: c, ec, row, sale, need });
     }
     // gespeicherte Zeilen ohne Detailseite, die eine brauchen (frühere Läufe waren zu knapp)
     for (const r of have.values()) {
@@ -474,6 +485,8 @@ async function main() {
     }
   }
 
+  if (onlyIds.size) for (const [k, list] of Object.entries(dropWhy))
+    log(`  ${k}: ${list.length} Verkäufe, z. B. "${list.slice(0, 3).join('" / "')}"`);
   // Detailseiten: jede Artikelnummer nur einmal, vorhandene Ergebnisse anderer Karten wiederverwenden
   const wantItems = [...new Set(work.filter((w) => w.need === "detail").map((w) => w.sale.itemId))];
   const siblings = new Map(); // itemId -> parsed mit Detailseite
