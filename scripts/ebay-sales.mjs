@@ -416,7 +416,14 @@ async function main() {
         for (const [k, x] of byQ) log(`  Suche "${x.q}": ${(rowsByQ.get(k) || []).length} Zeilen`);
         const lost = [...rowsByQ.keys()].filter((k) => !byQ.has(k));
         if (lost.length) log(`  ${lost.reduce((a, k) => a + rowsByQ.get(k).length, 0)} Zeilen keiner Suche zugeordnet, z. B. "${lost.slice(0, 3).join('" / "')}"`);
-        if (!rowsByQ.size && items.length) log(`  ${items.length} Zeilen ohne Suchbegriff, z. B. ${JSON.stringify(items[0]).slice(0, 300)}`);
+        if (!rowsByQ.size && items.length) {
+          const it0 = items.find((x) => x.itemId) || items[0];
+          log(`  ${items.length} Zeilen ohne Suchbegriff. Felder: ${Object.keys(it0).join(", ")}`);
+          // Felder, die auf die Suche verweisen könnten
+          const hint = JSON.stringify(it0).match(/"[^"]*"\s*:\s*"[^"]*(_nkw|sch\/i\.html|skw|keyword|query)[^"]*"/gi);
+          log(`  Hinweise auf die Suche: ${hint ? hint.slice(0, 5).join(" | ") : "keine"}`);
+          log(`  Ganze Zeile: ${JSON.stringify(it0).slice(0, 3000)}`);
+        }
       }
       const maxGot = Math.max(0, ...[...rowsByQ.values()].map((v) => v.length));
       if (!OWN && rows > 100 && maxGot <= 100 && maxGot > 0) log(`Hinweis: ${rows} Treffer angefordert, Apify lieferte höchstens ${maxGot} je Suche.`);
