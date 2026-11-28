@@ -1265,6 +1265,7 @@ const JP_SETS = {
 };
 // Japanisch in eBay-Titeln (eBays Oder-Schreibweise)
 const JP_WORDS = "(japanese,japanisch,japan,jpn,jp,jap)";
+const JP_WORD = "japanese"; // in Suchen: ein Wort statt Oder-Klammer (siehe EXCLUDE)
 
 function setIdOf(c) {
   return (c.tcg_meta && c.tcg_meta.setId) || (c.tcgdex_id ? String(c.tcgdex_id).replace(/-[^-]+$/, "") : null);
@@ -1297,12 +1298,14 @@ const EXCLUDE_GRADED = " -lot -bundle -proxy";
 const graderPart = (card) => {
   if (!card.grader) return "";
   const w = graderWords(card.grader);
-  return w.length === 1 ? w[0].toUpperCase() : `(${w.join(",")})`;
+  // keine Oder-Klammer: seit Ende Nov. 2026 liefert die Suche mit Klammer + Ausschlusswörtern meist 0 Treffer
+  return w[0].toUpperCase();
 };
 const tail = (card) => (card.grader ? EXCLUDE_GRADED : EXCLUDE);
 
 // Suchbegriff für Muster-Karten (statt "reverse": Verkäufer schreiben oft nur "Master Ball Holo")
-const patternPart = (card) => card.pattern === "masterball" ? "(masterball,master)" : card.pattern === "pokeball" ? "(pokeball,poke,pokéball)" : "";
+// ein Wort, das "Master Ball"/"Masterball" bzw. "Poke Ball"/"Pokeball" trifft, ohne Oder-Klammer (siehe EXCLUDE)
+const patternPart = (card) => card.pattern === "masterball" ? "master" : card.pattern === "pokeball" ? "ball" : "";
 const finishPart = (card) => card.pattern ? patternPart(card) : card.finish === "reverse_holo" ? "reverse" : "";
 
 // Namen bleiben wie geschrieben. Eine Oder-Gruppe für Schreibweisen mit Apostroph ("(Giovanni's,Giovannis,Giovanni)")
@@ -1313,9 +1316,11 @@ function buildQuery(card) {
   const jp = card.language === "JP";
   const terms = card.setId && ((jp && JP_SETS[card.setId] && JP_SETS[card.setId].terms) || SET_TERMS[card.setId]);
   // Japanische Setnamen (z. B. ポケモンカード151) stehen nicht in eBay-Titeln: ohne bekannte Begriffe kein Setteil
-  const setPart = terms ? (terms.length === 1 ? terms[0] : `(${terms.join(",")})`) : (jp ? null : card.setName);
+  // nur der erste Setbegriff: Oder-Klammern liefern seit Ende Nov. 2026 mit Ausschlusswörtern meist 0 Treffer
+  // (gemessen 28.11.: "Glurak (Base,Basis) -PSA …" 0, "Glurak Base -PSA …" 60). Titel ohne diesen Begriff findet die Nummernsuche.
+  const setPart = terms ? terms[0] : (jp ? null : card.setName);
   // Reverse-Karten: gezielt nach "reverse" suchen, sonst sind die meisten bezahlten Zeilen normale Karten
-  return [namePart(card.name), setPart, finishPart(card), jp ? JP_WORDS : "", graderPart(card)].filter(Boolean).join(" ") + tail(card);
+  return [namePart(card.name), setPart, finishPart(card), jp ? JP_WORD : "", graderPart(card)].filter(Boolean).join(" ") + tail(card);
 }
 
 // Suche 2: Name + Kartennummer. Trifft fast nur die eigene Karte und reicht dadurch viel weiter zurück
@@ -1328,10 +1333,14 @@ function buildNumberQuery(card) {
   const pm = String(card.number || "").trim().match(/^([A-Za-z]{2,3})0*(\d{1,3})$/);
   if (!nums.length && pm && !/^(h|sv)$/i.test(pm[1])) {
     const pre = pm[1].toUpperCase(), n = pm[2];
-    nums = [...new Set([`${pre}${n.padStart(2, "0")}`, `${pre}${n}`])];
+    nums = [`${pre}${n.padStart(2, "0")}`];
   }
   if (!nums.length) return null;
-  return [namePart(card.name), `(${nums.join(",")})`, finishPart(card), card.language === "JP" ? JP_WORDS : "", graderPart(card)].filter(Boolean).join(" ") + tail(card);
+  // eine Schreibweise statt Oder-Klammer (gemessen 28.11.: "Houndour (5/75,05/75,005/075) -PSA …" 0, "Houndour 5/75 -PSA …" 60).
+  // Aufgedruckte Form: mit führenden Nullen nur, wenn die Kartennummer selbst so gespeichert ist (z. B. 005 -> 005/198)
+  const raw = String(card.number || "").trim(), t = Number(card.setTotal);
+  const one = /^0\d/.test(raw) && /^\d+$/.test(raw) && Number.isInteger(t) ? `${raw}/${String(t).padStart(raw.length, "0")}` : nums[0];
+  return [namePart(card.name), one, finishPart(card), card.language === "JP" ? JP_WORD : "", graderPart(card)].filter(Boolean).join(" ") + tail(card);
 }
 
 // Automatische Suchbegriffe einer Karte aus der Datenbank (Job und App nutzen dieselben). Beide Suchen laufen,
