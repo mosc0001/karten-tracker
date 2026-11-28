@@ -3709,7 +3709,9 @@ function openAdd(mode) {
       const jp = isJP();
       s.enName = jp ? (manual ? manual.name : s.enNames.get(c.id) || await englishNameFor(c, s.enHint).catch(() => s.enHint || null)) : null;
       const v = c.variants || {};
-      const defFinish = !v.normal && v.holo ? "holo" : (!v.normal && !v.holo && v.reverse ? "reverse_holo" : "non_holo");
+      // Seltenheit "Rare Holo" (z. B. alte WotC-Holos): TCGdex führt dort oft zusätzlich "normal", gemeint ist die Holo-Karte
+      const rarityHolo = /\bholo\b/i.test(c.rarity || "") && !/reverse/i.test(c.rarity || "");
+      const defFinish = (rarityHolo || (!v.normal && v.holo)) ? "holo" : (!v.normal && !v.holo && v.reverse ? "reverse_holo" : "non_holo");
       // Ball-Muster laut TCGdex (variants_detailed, Folie "pokeball"/"masterball")
       const ballPatterns = [...new Set((c.variants_detailed || []).map(x => x && x.foil).filter(f => PATTERN_LABEL[f]))];
       const sid = c.set && c.set.id;
