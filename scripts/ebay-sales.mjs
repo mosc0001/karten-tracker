@@ -51,7 +51,9 @@ const CFG = {
 };
 
 // Kosten in Dollar, aus den Testläufen geschätzt (siehe Anleitung)
-const COST = { searchRun: 0.01, searchUrl: 0.016, searchRow: 0.0031, detailRun: 0.027, detailPage: 0.005 }; // detailPage nach echtem Lauf (300 Seiten = 1,52 $) angehoben
+// Apify-Preise (memo23, Stand 28.11.2026): Start 0,02 $, Suchzeile 0,003 $, Detailseite 0,0045 $.
+// Die Preis-Zusammenfassung je Suche (0,02 $) ist abgeschaltet (includeSummary: false), daher searchUrl 0.
+const COST = { searchRun: 0.02, searchUrl: 0, searchRow: 0.003, detailRun: 0.025, detailPage: 0.0045 };
 
 const log = (...a) => console.log(...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -171,7 +173,7 @@ async function runSearch(queries, rows, label, capUsd) {
   }
   if (!rest.length) return { items, usd: 0, apifyUrls: 0, undone: [] };
   if (OWN && !(CFG.ownFallback === "apify" && CFG.apifyToken)) return { items, usd: 0, apifyUrls: 0, undone: rest };
-  const r = await runActor({ startUrls: rest.map((q) => ({ url: searchUrl(q) })), marketplace: "ebay.de", detailedItems: false, maxItems: rows, proxy }, label, capUsd);
+  const r = await runActor({ startUrls: rest.map((q) => ({ url: searchUrl(q) })), marketplace: "ebay.de", detailedItems: false, maxItems: rows, includeSummary: false, proxy }, label, capUsd);
   return { items: [...items, ...r.items], usd: r.usd, apifyUrls: rest.length, undone: [] };
 }
 const searchUrl = (q) => `https://www.ebay.de/sch/i.html?_nkw=${encodeURIComponent(q).replace(/%20/g, "+")}&LH_Sold=1&LH_Complete=1&_sop=13`;
