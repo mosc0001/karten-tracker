@@ -181,6 +181,9 @@ const queriesOf = (card) => (card.ebay_query && card.ebay_query.trim()) ? [{ q: 
   : autoQueries(card).map((q, i) => ({ q, src: i === 0 ? "set" : "num" }));
 
 function rowQuery(r) {
+  // Apify liefert den Suchbegriff seit Ende November 2026 als searchQuery/searchUrl (vorher basic_info.skw bzw. _skw in der URL)
+  if (r.searchQuery) return qKey(r.searchQuery);
+  if (r.searchUrl) { const n = String(r.searchUrl).match(/[?&]_nkw=([^&]+)/); if (n) return qKey(decodeURIComponent(n[1].replace(/\+/g, " "))); }
   const skw = (r.basic_info && r.basic_info.skw) || null;
   if (skw) return qKey(skw);
   const m = String(r.url || "").match(/[?&]_skw=([^&]+)/);
@@ -415,6 +418,12 @@ async function main() {
         // Einzelabfrage: Zuordnung der Zeilen zu den Suchen offenlegen
         for (const [k, x] of byQ) log(`  Suche "${x.q}": ${(rowsByQ.get(k) || []).length} Zeilen`);
         const lost = [...rowsByQ.keys()].filter((k) => !byQ.has(k));
+        // Welche Felder liefert Apify (Preisvorschlag, Herkunft)?
+        const keys = {};
+        for (const it of items) for (const [k, v] of Object.entries(it)) if (v !== null && v !== undefined && v !== "" && v !== false) keys[k] = (keys[k] || 0) + 1;
+        log(`  Felder in ${items.length} Zeilen: ${Object.entries(keys).map(([k, n]) => `${k}:${n}`).join(", ")}`);
+        const offerRows = items.filter((it) => JSON.stringify(it).match(/offer|vorschlag/i));
+        if (offerRows.length) log(`  Zeilen mit Preisvorschlag-Hinweis: ${offerRows.length}, z. B. ${JSON.stringify(offerRows[0]).slice(0, 1200)}`);
         if (lost.length) log(`  ${lost.reduce((a, k) => a + rowsByQ.get(k).length, 0)} Zeilen keiner Suche zugeordnet, z. B. "${lost.slice(0, 3).join('" / "')}"`);
         if (!rowsByQ.size && items.length) {
           const it0 = items.find((x) => x.itemId) || items[0];
