@@ -4072,8 +4072,8 @@ async function openDetail(id) {
   let canNote = true;     // false, solange die Spalten note/note_cond fehlen (update-notizen.sql)
   let editNote = null;    // Verkauf, dessen Notiz gerade bearbeitet wird
 
+  // Herkunftsfilter gilt nur für die gerade geöffnete Karte: jede Karte startet mit "Alle Länder"
   let origin = "";
-  try { origin = localStorage.getItem("kt_origin") || ""; } catch (e) { /* ohne Speicher */ }
   // filtered = true: nur Verkäufe der gewählten Herkunft (Anzeige); der Kartenwert nutzt immer alle
   const compute = (card, filtered = false) => {
     let live = rows.filter(r => !r.excluded).map(r => ({ ...EBAY.saleFromDb(r), _id: r.id, _note: r.note || "", _nc: r.note_cond || null }));
@@ -4136,7 +4136,6 @@ async function openDetail(id) {
       const sel = $("#origin", ob);
       if (sel) sel.onchange = () => {
         origin = sel.value;
-        try { localStorage.setItem("kt_origin", origin); } catch (e) { /* egal */ }
         renderSales();
       };
     }
@@ -4284,7 +4283,7 @@ async function openDetail(id) {
       keys = parsed.map(g => g.key);
     }
     const head = res.tier === "none"
-      ? (graded ? "Für deine Note gibt es keinen passenden Verkauf." : "Für deinen Zustand gibt es keinen passenden Verkauf.")
+      ? (origin ? `Mit dem Herkunftsfilter gibt es für ${graded ? "deine Note" : "deinen Zustand"} keinen passenden Verkauf.` : graded ? "Für deine Note gibt es keinen passenden Verkauf." : "Für deinen Zustand gibt es keinen passenden Verkauf.")
       : `${origin ? `Nur ${originName(origin === "EU" ? "EU" : origin === "NONEU" ? "außerhalb der EU" : origin === "UNK" ? "unbekannte Herkunft" : origin)}: Median` : "Dein Wert: Median"} aus ${res.headline.n} ${res.headline.n === 1 ? "Verkauf" : "Verkäufen"} (${res.headline.basis})${res.tier === "strict" ? ", alle Merkmale belegt." : ", teils mit Annahmen: Eine unbekannte Sprache oder Ausführung gilt als passend."}${fineOf(c) ? ` Deine Abstufung ${esc(condLabel(c))} fließt nicht ein: Der Wert gilt für ${esc(c.condition)} insgesamt.` : ""}`;
     const lines = keys.map(st => {
       const own = st === ownKey;
