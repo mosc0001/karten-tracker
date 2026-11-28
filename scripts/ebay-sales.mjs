@@ -291,6 +291,16 @@ async function main() {
   const spent = runsThisMonth.reduce((s, r) => s + Math.max(Number(r.est_cost_usd || 0), Number(r.apify_cost_usd || 0)), 0);
   // Einzelabfrage: Karte über Namen ("Machamp" oder "Machamp | Expedition") oder den Anfang der Karten-ID finden
   const onlyIds = new Set();
+  // Testmodus: "probe: Suche 1 ; Suche 2" im Feld Karte zählt nur die Treffer je Suche, speichert nichts
+  if (/^probe:/i.test(CFG.onlyCard || "")) {
+    const qs = CFG.onlyCard.replace(/^probe:/i, "").split(";").map((x) => x.trim()).filter(Boolean);
+    const { items, usd } = await runActor({ startUrls: qs.map((q) => ({ url: searchUrl(q) })), marketplace: "ebay.de", detailedItems: false, maxItems: 60, includeSummary: false, proxy }, "Test", 1);
+    const by = new Map();
+    for (const it of items) { const k = rowQuery(it); if (k) (by.get(k) || by.set(k, []).get(k)).push(it.title); }
+    for (const q of qs) { const t = by.get(qKey(q)) || []; log(`Test "${q}": ${t.length} Treffer${t.length ? `, z. B. "${t.slice(0, 2).join('" / "')}"` : ""}`); }
+    log(`Kosten laut Apify: ${usd}`);
+    return;
+  }
   if (CFG.onlyCard) {
     const nz = (x) => String(x || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const [qName, qSet] = CFG.onlyCard.split("|").map(nz);
