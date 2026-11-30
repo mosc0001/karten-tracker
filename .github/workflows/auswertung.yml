@@ -1,0 +1,16 @@
+name: Auswertung (nur lesend)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  auswertung:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/auswertung.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
