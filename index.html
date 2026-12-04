@@ -753,10 +753,19 @@ function patternFromText(s) {
 /* ---------- Datum ---------- */
 const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 function parseSoldAt(row, detail) {
-  const m = String(row.soldDate ?? "").match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),\s*(\d{4})/);
+  const t = String(row.soldDate ?? "");
+  // "Sold Dec 2, 2026" (bis Ende Nov. 2026) oder "Sold 2 Dec 2026" (Apify seit ca. 2.12.2026)
+  let m = t.match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),\s*(\d{4})/);
   if (m && MONTHS[m[1].toLowerCase()] !== undefined) {
     return new Date(Date.UTC(Number(m[3]), MONTHS[m[1].toLowerCase()], Number(m[2]), 12)).toISOString();
   }
+  m = t.match(/\b(\d{1,2})\.?\s+([A-Za-z]{3})[a-z]*\.?,?\s+(\d{4})/);
+  if (m && MONTHS[m[2].toLowerCase()] !== undefined) {
+    return new Date(Date.UTC(Number(m[3]), MONTHS[m[2].toLowerCase()], Number(m[1]), 12)).toISOString();
+  }
+  // ISO-Datum, falls der Dienst eines mitliefert
+  const iso = String(row.soldDateIso ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), 12)).toISOString();
   if (detail && detail.endDate && (detail.sold || detail.listingStatus === "ENDED")) return new Date(detail.endDate).toISOString();
   return null;
 }
