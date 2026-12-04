@@ -298,6 +298,8 @@ async function main() {
     const by = new Map();
     for (const it of items) { const k = rowQuery(it); if (k) (by.get(k) || by.set(k, []).get(k)).push(it.title); }
     for (const q of qs) { const t = by.get(qKey(q)) || []; log(`Test "${q}": ${t.length} Treffer${t.length ? `, z. B. "${t.slice(0, 2).join('" / "')}"` : ""}`); }
+    const dates = {}; for (const it of items) { const d = String(it.soldDate ?? it.soldDateIso ?? "(leer)"); const f = d.replace(/\d+/g, "9"); (dates[f] ||= []).push(d); }
+    for (const [f, l] of Object.entries(dates)) log(`Datumsformat "${f}": ${l.length}× , z. B. ${JSON.stringify(l.slice(0, 3))}, erkannt: ${parseSale({ ...items[0], soldDate: l[0] }).soldAt}`);
     log(`Kosten laut Apify: ${usd}`);
     return;
   }
